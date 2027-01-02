@@ -1,11 +1,13 @@
 package datafactory
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 
 	"github.com/stackshy/cloudemu/v2/internal/snapshot"
+	"github.com/stackshy/cloudemu/v2/services/datafactory/driver"
 )
 
 // Compile-time check that Mock is persistable.
@@ -120,7 +122,7 @@ func (m *Mock) Restore(_ context.Context, seg snapshot.Segment) error {
 	})
 
 	if len(snap.Pipelines) > 0 {
-		if err := m.pipelines.LoadSnapshot(snap.Pipelines); err != nil {
+		if err := m.loadPipelines(snap.Pipelines); err != nil {
 			return fmt.Errorf("azure data factory: restore pipelines: %w", err)
 		}
 	}
@@ -130,6 +132,24 @@ func (m *Mock) Restore(_ context.Context, seg snapshot.Segment) error {
 
 		return nil
 	})
+
+	return nil
+}
+
+// loadPipelines restores the pipeline store. Its numbers stay json.Number, as
+// they were stored, so that large ones are not rounded.
+func (m *Mock) loadPipelines(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+
+	var items map[string]driver.Pipeline
+	if err := dec.Decode(&items); err != nil {
+		return err
+	}
+
+	for k, p := range items {
+		m.pipelines.Set(k, p)
+	}
 
 	return nil
 }

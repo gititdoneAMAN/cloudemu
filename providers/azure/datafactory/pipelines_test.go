@@ -98,6 +98,38 @@ func TestPipelineValidation(t *testing.T) {
 	}
 }
 
+func TestPipelineNumbersSurviveRestore(t *testing.T) {
+	ctx := context.Background()
+	m := newPipelineMock(t)
+
+	if _, err := putPipeline(m, "pl", map[string]any{
+		"big":  int64(9007199254740993),
+		"huge": json.Number("1e400"),
+	}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	data, err := snapshottest.Take(ctx, m, snapshot.Options{})
+	if err != nil {
+		t.Fatalf("Snapshot: %v", err)
+	}
+
+	restored := newMock()
+	if err := restored.Restore(ctx, data); err != nil {
+		t.Fatalf("Restore: %v", err)
+	}
+
+	got, _, err := restored.GetPipeline(ctx, "rg1", "adf1", "pl", "")
+	if err != nil {
+		t.Fatalf("GetPipeline: %v", err)
+	}
+
+	want := map[string]any{"big": json.Number("9007199254740993"), "huge": json.Number("1e400")}
+	if !reflect.DeepEqual(got.Properties, want) {
+		t.Errorf("properties = %#v, want %#v", got.Properties, want)
+	}
+}
+
 // The stored pipeline is a JSON copy, so it neither shares memory with the
 // caller's values nor hides a secret inside raw bytes.
 func TestPipelineStoresDecodedJSON(t *testing.T) {
