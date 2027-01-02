@@ -106,6 +106,7 @@ func TestPipelineStoresDecodedJSON(t *testing.T) {
 
 	if _, err := putPipeline(m, "pl", map[string]any{
 		"holder": holder,
+		"big":    int64(9007199254740993),
 		"secret": json.RawMessage(`{"type":"SecureString","value":"hunter2"}`),
 	}); err != nil {
 		t.Fatalf("create: %v", err)
@@ -120,6 +121,7 @@ func TestPipelineStoresDecodedJSON(t *testing.T) {
 
 	want := map[string]any{
 		"holder": map[string]any{"Tags": []any{"before"}},
+		"big":    json.Number("9007199254740993"),
 		"secret": map[string]any{"type": "SecureString", "value": secureStringMask},
 	}
 	if !reflect.DeepEqual(got.Properties, want) {

@@ -1,6 +1,7 @@
 package datafactory
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -50,15 +51,19 @@ func nextPipelineETag(k, prevETag string, seq uint64) string {
 }
 
 // jsonView returns props as plain decoded JSON, so that typed maps and slices
-// from Go callers are inspected like a request body.
+// from Go callers are inspected like a request body. Numbers stay json.Number so
+// that large integers are not rounded.
 func jsonView(props map[string]any) (map[string]any, error) {
 	raw, err := json.Marshal(props)
 	if err != nil {
 		return nil, cerrors.Newf(cerrors.InvalidArgument, "properties are not valid JSON: %v", err)
 	}
 
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+
 	var out map[string]any
-	if err := json.Unmarshal(raw, &out); err != nil {
+	if err := dec.Decode(&out); err != nil {
 		return nil, cerrors.Newf(cerrors.InvalidArgument, "properties are not valid JSON: %v", err)
 	}
 

@@ -73,6 +73,29 @@ func TestSDKPipelines(t *testing.T) {
 		t.Fatalf("empty pipeline = %+v, %v", empty.PipelineResource, err)
 	}
 
+	// A nested activity is checked like a top-level one.
+	loop := armdatafactory.PipelineResource{Properties: &armdatafactory.Pipeline{
+		Activities: []armdatafactory.ActivityClassification{&armdatafactory.ForEachActivity{
+			Name: to.Ptr("loop"),
+			Type: to.Ptr("ForEach"),
+			TypeProperties: &armdatafactory.ForEachActivityTypeProperties{
+				Items: &armdatafactory.Expression{
+					Type:  to.Ptr(armdatafactory.ExpressionTypeExpression),
+					Value: to.Ptr("@range(0,1)"),
+				},
+				Activities: []armdatafactory.ActivityClassification{&armdatafactory.WaitActivity{
+					Type:           to.Ptr("Wait"),
+					TypeProperties: &armdatafactory.WaitActivityTypeProperties{WaitTimeInSeconds: 1},
+				}},
+			},
+		}},
+	}}
+
+	_, err = client.CreateOrUpdate(ctx, "rg1", "adf1", "bad", loop, nil)
+	if status, code := pipelineError(err); status != http.StatusBadRequest || code != "InvalidParameter" {
+		t.Fatalf("nested activity without a name: %v", err)
+	}
+
 	stale := &armdatafactory.PipelinesClientCreateOrUpdateOptions{IfMatch: to.Ptr(`"stale"`)}
 	_, err = client.CreateOrUpdate(ctx, "rg1", "adf1", "pl1", wait, stale)
 	if status, code := pipelineError(err); status != http.StatusPreconditionFailed || code != "PreconditionFailed" {
